@@ -14,7 +14,7 @@ mod lines;
 mod sort;
 
 use crate::lines::LineEnding;
-use crate::sort::{sort_files, SortResult};
+use crate::sort::{sort_files, SortMode, SortResult};
 
 const APP_NAME: &str = "roast";
 const APP_VERSION: &str = "0.3.0";
@@ -33,6 +33,10 @@ struct Args {
     /// Also sort any arrays if they contain only string elements
     #[clap(long, short = 'a')]
     arrays: bool,
+
+    /// Check without writing. Exit 1 if sorting would change any input or a check fails
+    #[clap(long, conflicts_with = "dry")]
+    ci: bool,
 
     /// Only list all the files to be processed
     #[clap(long, short = 'd')]
@@ -63,8 +67,8 @@ struct Args {
     #[clap(long, short = 'v')]
     verbose: bool,
 
-    /// Space separated list of file paths to sort. 
-    /// If no paths are supplied, roast will read JSON from stdin and write to stdout.
+    /// Space separated list of file paths to sort.
+    /// With no paths, read JSON from stdin and write to stdout unless checking with --ci.
     files: Vec<PathBuf>,
 }
 
@@ -74,13 +78,20 @@ impl Display for Args {
             f,
             "Args {{
     sort arrays: {:?}
+    CI check: {:?}
     dry run: {:?}
     indents: {:?}
     line ending: {:?}
     use spaces: {:?}
     verbose output: {:?}
 }}",
-            self.arrays, self.dry, self.indents, self.line_ending, self.spaces, self.verbose
+            self.arrays,
+            self.ci,
+            self.dry,
+            self.indents,
+            self.line_ending,
+            self.spaces,
+            self.verbose
         )
     }
 }
@@ -202,17 +213,31 @@ fn cli(args: Args) {
         std::process::exit(0)
     }
 
+    let mode = if args.ci {
+        SortMode::Check
+    } else if args.dry {
+        SortMode::DryRun
+    } else {
+        SortMode::Write
+    };
     let results = sort_files(
         &files,
         &args.line_ending,
         args.spaces,
         args.arrays,
         indents,
-        args.dry,
+        mode,
     );
 
     for result in results.iter() {
         log::info!("{result}")
+    }
+
+    if args.ci {
+        if results.iter().any(|result| !result.success()) {
+            exit(1);
+        }
+        return;
     }
 
     log::info!("");
@@ -253,6 +278,7 @@ fn io_mode(args: &Args, indents: usize) {
         &args.line_ending,
         indents,
     ) {
+        Ok(s) if args.ci => exit(i32::from(s != s_input)),
         Ok(s) => {
             print!("{s}");
             io::stdout().flush().unwrap();

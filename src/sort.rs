@@ -34,6 +34,14 @@ pub enum JsonError {
     ReadError,
     ParseError,
     WriteError,
+    WouldChange,
+}
+
+#[derive(Clone, Copy)]
+pub enum SortMode {
+    Write,
+    DryRun,
+    Check,
 }
 
 /// Result of a sort operation for a JSON file
@@ -67,7 +75,7 @@ impl Display for SortResult {
     }
 }
 
-/// Read a list of JSON files, sort the contents of each and save the output to disk.
+/// Sort JSON files in memory and optionally save the output to disk.
 ///
 /// ## Arguments
 ///
@@ -76,7 +84,7 @@ impl Display for SortResult {
 /// * `use_spaces` - use _spaces_ for whitespace, instead of default _tabs_
 /// * `sort_arrays` - enable to sort arrays. Only sorts arrays containing all string types
 /// * `indents` - number of whitespace indents to use
-/// * `dry_run` - print files that would be sorted, but do not modify
+/// * `mode` - write the output, preview the files, or check for changes
 ///
 /// Ignores files that should not be modified. See [IGNORED_FILES]
 ///
@@ -87,21 +95,14 @@ pub fn sort_files(
     use_spaces: bool,
     sort_arrays: bool,
     indents: usize,
-    dry_run: bool,
+    mode: SortMode,
 ) -> Vec<SortResult> {
     let mut results: Vec<SortResult> = vec![];
 
     let all_paths = collect_sortables(files);
 
     for path in all_paths {
-        let res = sort_path(
-            &path,
-            dry_run,
-            line_ending,
-            use_spaces,
-            sort_arrays,
-            indents,
-        );
+        let res = sort_path(&path, mode, line_ending, use_spaces, sort_arrays, indents);
         if let Some(r) = res {
             results.push(r)
         }
@@ -112,7 +113,7 @@ pub fn sort_files(
 
 fn sort_path(
     path: &Path,
-    dry_run: bool,
+    mode: SortMode,
     line_ending: &LineEnding,
     use_spaces: bool,
     sort_arrays: bool,
@@ -135,13 +136,11 @@ fn sort_path(
         }
     };
     let result = match sort_json_string(&file, use_spaces, sort_arrays, line_ending, indents) {
-        Ok(json_string) => {
-            if !dry_run {
-                write_out(path, json_string).err()
-            } else {
-                None
-            }
-        }
+        Ok(json_string) => match mode {
+            SortMode::Write => write_out(path, json_string).err(),
+            SortMode::Check if json_string != file => Some(JsonError::WouldChange),
+            SortMode::Check | SortMode::DryRun => None,
+        },
         Err(error) => Some(error),
     };
 

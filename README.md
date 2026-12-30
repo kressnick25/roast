@@ -53,6 +53,16 @@ $ roast -h
 $ roast --help
 ```
 
+### Checking files in CI
+
+Run `roast --ci --spaces config/` to check what `roast --spaces config/` would write.
+It exits with code 0 if every file already matches, or 1 if any file would change
+or cannot be checked. Files are never rewritten. Use the same sorting and formatting
+flags in both commands, since indentation and line endings count as changes too.
+
+When neither paths nor `--git` are supplied, `--ci` checks stdin without printing
+the sorted JSON.
+
 ### Ignored files/directories
 
 The following will be not be processed:
@@ -74,6 +84,7 @@ Use `roast --help` to list available flags.
 | short | long | description |
 |---|---|---|
 | -a | --arrays | Also sort any arrays if they contain only string elements |
+|   | --ci | Check without writing and exit 1 on changes or errors. Cannot be combined with `--dry` |
 | -d | --dry | Only list all the files to be processed |
 | -g | --git | Sort any JSON files tracked by git, that have a modified status. Will not modify any untracked, staged, or ignored files |
 | -i | --indentationCount | How many spaces/tabs to use (default: 2 -> spaces, 1 -> tabs) |

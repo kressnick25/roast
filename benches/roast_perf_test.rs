@@ -9,7 +9,7 @@ use criterion::{criterion_group, criterion_main, Criterion};
 
 #[path = "../src/sort.rs"]
 mod sort;
-use crate::sort::sort_files;
+use crate::sort::{sort_files, SortMode};
 
 #[path = "../src/lines.rs"]
 mod lines;
@@ -46,7 +46,7 @@ fn sort_fn(c: &mut Criterion) {
                         black_box(false),
                         black_box(false),
                         black_box(1),
-                        black_box(false)
+                        black_box(SortMode::Write)
                     )
 
                 });
@@ -71,7 +71,7 @@ fn sort_arrays(c: &mut Criterion) {
                 black_box(false),
                 black_box(false),
                 black_box(1),
-                black_box(false)
+                black_box(SortMode::Write)
             )
         )
     );
@@ -85,7 +85,7 @@ fn sort_arrays(c: &mut Criterion) {
                 black_box(false),
                 black_box(true),
                 black_box(1),
-                black_box(false)
+                black_box(SortMode::Write)
             )
         )
     );
